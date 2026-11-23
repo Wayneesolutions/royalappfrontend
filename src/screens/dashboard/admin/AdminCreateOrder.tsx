@@ -2079,9 +2079,6 @@ const AdminCreateOrder = () => {
                     </Text>
                   </View>
                 )}
-                <TouchableOpacity onPress={() => handleSelectPriceList(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                  <Ionicons name="close-circle" size={20} color="#9CA3AF" />
-                </TouchableOpacity>
               </View>
             )}
           </View>

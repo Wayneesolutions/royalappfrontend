@@ -412,19 +412,36 @@ const CreateOrder = () => {
     }
   };
 
-  const renderProductItem = ({ item }: { item: Product }) => (
-    <TouchableOpacity style={styles.productItem} onPress={() => addProductToOrder(item)}>
-      <View style={styles.productInfo}>
-        <Text style={styles.productName}>{item.productName}</Text>
-        <Text style={styles.productCode}>Code: {item.productCode}</Text>
-        <Text style={styles.productPrice}>₹{item.price} / {item.unit}</Text>
-        <Text style={styles.productStock}>
-          Stock: {item.stock.current} {item.stock.current <= item.stock.minimum ? '(Low Stock)' : ''}
-        </Text>
-      </View>
-      <Ionicons name="add-circle" size={24} color="#EF4444" />
-    </TouchableOpacity>
-  );
+  const renderProductItem = ({ item }: { item: Product }) => {
+    const plEntry = findPriceListEntry(item.productName, priceListEntries);
+    const plFinalRate = plEntry ? plEntry.plrate + (parseFloat(plEntry.other1 || '0') || 0) : null;
+    return (
+      <TouchableOpacity style={styles.productItem} onPress={() => addProductToOrder(item)}>
+        <View style={styles.productInfo}>
+          <Text style={styles.productName}>{item.productName}</Text>
+          <Text style={styles.productCode}>Part No: {item.productCode} | Category: {item.category}</Text>
+          {plEntry ? (
+            <View style={styles.plPriceRow}>
+              <Text style={styles.plRateLabel}>List Rate: </Text>
+              <Text style={styles.plRateValue}>₹{plEntry.plrate.toFixed(2)}</Text>
+              {plEntry.other1 && parseFloat(plEntry.other1) !== 0 ? (
+                <Text style={styles.plDiffValue}> ({parseFloat(plEntry.other1) > 0 ? '+' : ''}{plEntry.other1})</Text>
+              ) : null}
+              <Text style={styles.plFinalRate}> = ₹{plFinalRate?.toFixed(2)}</Text>
+            </View>
+          ) : (
+            <Text style={styles.productPrice}>
+              {item.price ? `₹${item.price}` : 'No rate — enter manually'} {item.unit ? `/ ${item.unit}` : ''}
+            </Text>
+          )}
+          <Text style={styles.productStock}>
+            Stock: {item.stock.current} {item.stock.current <= item.stock.minimum ? '⚠ Low Stock' : ''}
+          </Text>
+        </View>
+        <Ionicons name="add-circle" size={24} color="#EF4444" />
+      </TouchableOpacity>
+    );
+  };
 
   const renderOrderItem = (item: OrderItem, index: number) => (
     <View key={item.productId} style={styles.orderItem}>
@@ -446,46 +463,33 @@ const CreateOrder = () => {
           />
         </View>
 
-        {/* Price List Rate — read-only, shown when a price list is active */}
-        {item.priceListRate > 0 && (
+        {/* Rate row: shows list rate as reference + editable rate */}
+        <View style={styles.rateContainer}>
+          {item.priceListRate > 0 && (
+            <View style={styles.listRateBadge}>
+              <Text style={styles.listRateBadgeLabel}>List: </Text>
+              <Text style={styles.listRateBadgeValue}>₹{item.priceListRate.toFixed(2)}</Text>
+              {item.difference !== 0 && (
+                <Text style={styles.listRateDiff}>
+                  {item.difference > 0 ? ' +' : ' '}{item.difference}
+                </Text>
+              )}
+              <Text style={styles.listRateBadgeLabel}> → Fixed: </Text>
+              <Text style={styles.finalRateValue}>₹{item.finalRate.toFixed(2)}</Text>
+            </View>
+          )}
           <View style={styles.inputRow}>
-            <Text style={styles.inputLabel}>List Rate:</Text>
-            <Text style={styles.readOnlyValue}>₹{item.priceListRate.toFixed(2)}</Text>
-          </View>
-        )}
-
-        {/* Difference — editable +/- adjustment, default from other1 */}
-        {item.priceListRate > 0 && (
-          <View style={styles.inputRow}>
-            <Text style={styles.inputLabel}>Difference:</Text>
+            <Text style={styles.inputLabel}>
+              {item.priceListRate > 0 ? 'Your Rate:' : 'Rate:'}
+            </Text>
             <TextInput
-              style={[styles.priceInput, item.difference < 0 && styles.negativeInput]}
-              value={item.difference.toString()}
-              onChangeText={(text) => {
-                const val = parseFloat(text);
-                updateOrderItem(item.productId, 'difference', isNaN(val) ? 0 : val);
-              }}
+              style={styles.priceInput}
+              value={item.unitPrice > 0 ? item.unitPrice.toString() : ''}
+              placeholder="Enter rate"
+              onChangeText={(text) => updateOrderItem(item.productId, 'unitPrice', parseFloat(text) || 0)}
               keyboardType="numeric"
             />
           </View>
-        )}
-
-        {/* Final Rate = List Rate + Difference — read-only */}
-        {item.priceListRate > 0 && (
-          <View style={styles.inputRow}>
-            <Text style={styles.inputLabel}>Final Rate:</Text>
-            <Text style={styles.finalRateValue}>₹{item.finalRate.toFixed(2)}</Text>
-          </View>
-        )}
-
-        <View style={styles.inputRow}>
-          <Text style={styles.inputLabel}>Unit Price:</Text>
-          <TextInput
-            style={styles.priceInput}
-            value={item.unitPrice.toString()}
-            onChangeText={(text) => updateOrderItem(item.productId, 'unitPrice', parseFloat(text) || 0)}
-            keyboardType="numeric"
-          />
         </View>
 
         <View style={styles.inputRow}>
@@ -560,11 +564,6 @@ const CreateOrder = () => {
             )}
             <Ionicons name="chevron-forward" size={20} color="#6B7280" />
           </TouchableOpacity>
-          {priceListName ? (
-            <TouchableOpacity onPress={() => selectPriceList('')} style={styles.clearPriceList}>
-              <Text style={styles.clearPriceListText}>Clear price list</Text>
-            </TouchableOpacity>
-          ) : null}
         </View>
 
         {/* Order Items */}
@@ -810,8 +809,6 @@ const styles = StyleSheet.create({
   customerName: { fontSize: 16, fontWeight: '600', color: '#1F2937' },
   customerDetails: { fontSize: 14, color: '#6B7280', marginTop: 2 },
   placeholderText: { fontSize: 16, color: '#9CA3AF' },
-  clearPriceList: { marginTop: 8, alignSelf: 'flex-start' },
-  clearPriceListText: { fontSize: 13, color: '#EF4444' },
   addButton: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#EF4444', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 6 },
   addButtonText: { color: '#fff', fontWeight: '600', marginLeft: 4 },
   emptyState: { alignItems: 'center', padding: 32 },
@@ -825,6 +822,16 @@ const styles = StyleSheet.create({
   inputLabel: { fontSize: 14, color: '#6B7280', minWidth: 80 },
   readOnlyValue: { fontSize: 14, color: '#374151', fontWeight: '500' },
   finalRateValue: { fontSize: 14, color: '#059669', fontWeight: '600' },
+  rateContainer: { gap: 6 },
+  listRateBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F0FDF4', borderRadius: 6, paddingHorizontal: 10, paddingVertical: 6, flexWrap: 'wrap' },
+  listRateBadgeLabel: { fontSize: 12, color: '#6B7280' },
+  listRateBadgeValue: { fontSize: 12, color: '#374151', fontWeight: '600' },
+  listRateDiff: { fontSize: 12, color: '#B45309', fontWeight: '500' },
+  plPriceRow: { flexDirection: 'row', alignItems: 'center', marginTop: 2, flexWrap: 'wrap' },
+  plRateLabel: { fontSize: 13, color: '#6B7280' },
+  plRateValue: { fontSize: 13, color: '#374151', fontWeight: '600' },
+  plDiffValue: { fontSize: 12, color: '#B45309' },
+  plFinalRate: { fontSize: 13, color: '#059669', fontWeight: '700' },
   quantityInput: { borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 4, padding: 8, width: 80, textAlign: 'center' },
   priceInput: { borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 4, padding: 8, width: 100, textAlign: 'center' },
   negativeInput: { borderColor: '#F59E0B', color: '#B45309' },
