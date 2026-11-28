@@ -10,6 +10,7 @@ import {
   RefreshControl,
   Alert,
   TextInput,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -469,34 +470,40 @@ const AdminOrderList = () => {
     tallySyncStatus !== 'synced' &&
     !['groupuser', 'dealer', 'dealers'].includes(user?.role || '');
 
-  const handleUnapprove = () => {
+  const handleUnapprove = async () => {
     if (!selectedOrder?._id) return;
-    Alert.alert(
-      'Unapprove Order',
-      'Return this order to pending approval?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Unapprove',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              const res = await unapproveOrder(selectedOrder._id, 'Returned to pending by admin');
-              if (res?.success) {
-                Alert.alert('Success', 'Order returned to pending approval');
-                setShowOrderDetails(false);
-                setShowActionSheet(false);
-                fetchOrders();
-              } else {
-                Alert.alert('Error', res?.message || 'Failed to unapprove order');
-              }
-            } catch {
-              Alert.alert('Error', 'Failed to unapprove order');
-            }
-          },
-        },
-      ]
-    );
+
+    const doUnapprove = async () => {
+      try {
+        const res = await unapproveOrder(selectedOrder._id, 'Returned to pending by admin');
+        if (res?.success) {
+          Alert.alert('Success', 'Order returned to pending approval');
+          setShowOrderDetails(false);
+          setShowActionSheet(false);
+          fetchOrders();
+        } else {
+          Alert.alert('Error', res?.message || 'Failed to unapprove order');
+        }
+      } catch {
+        Alert.alert('Error', 'Failed to unapprove order');
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      // Alert.alert button callbacks don't work on web — use window.confirm
+      if ((window as any).confirm('Return this order to pending approval?')) {
+        await doUnapprove();
+      }
+    } else {
+      Alert.alert(
+        'Unapprove Order',
+        'Return this order to pending approval?',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Unapprove', style: 'destructive', onPress: doUnapprove },
+        ]
+      );
+    }
   };
 
   const handleDeleteOrder = () => {
