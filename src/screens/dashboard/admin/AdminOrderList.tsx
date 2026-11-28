@@ -464,9 +464,9 @@ const AdminOrderList = () => {
   // canDelete: only draft orders can be deleted
   const canDelete = (status: string) => status === 'draft';
 
-  // canUnapprove: only sent_to_tally, and never for groupuser/dealer roles
-  const canUnapprove = (status: string) =>
-    status === 'sent_to_tally' &&
+  // canUnapprove: all statuses except Tally-synced (green), never for groupuser/dealer
+  const canUnapprove = (status: string, tallySyncStatus?: string) =>
+    tallySyncStatus !== 'synced' &&
     !['groupuser', 'dealer', 'dealers'].includes(user?.role || '');
 
   const handleUnapprove = () => {
@@ -688,6 +688,9 @@ const AdminOrderList = () => {
                 {order.tallySyncStatus === 'synced' ? 'Tally ✓' : order.tallySyncStatus === 'failed' ? 'Tally ✗' : 'Tally...'}
               </Text>
             </View>
+          )}
+          {order.tallySyncStatus === 'failed' && !!order.tallyRemarks && (
+            <Text style={styles.tallyFailReason} numberOfLines={2}>{order.tallyRemarks}</Text>
           )}
         </View>
       </View>
@@ -941,7 +944,7 @@ const AdminOrderList = () => {
                     <Text style={[styles.detailActionText, { color: '#10B981' }]}>Approve</Text>
                   </TouchableOpacity>
                 )}
-                {canUnapprove(selectedOrder.status) && (
+                {canUnapprove(selectedOrder.status, selectedOrder.tallySyncStatus) && (
                   <TouchableOpacity
                     style={[styles.detailActionBtn, { backgroundColor: '#FFF7ED', borderColor: '#F59E0B' }]}
                     onPress={handleUnapprove}
@@ -1047,7 +1050,7 @@ const AdminOrderList = () => {
             </TouchableOpacity>
           )}
 
-          {canUnapprove(selectedOrder.status) && (
+          {canUnapprove(selectedOrder.status, selectedOrder.tallySyncStatus) && (
             <TouchableOpacity style={styles.sheetAction} onPress={handleUnapprove}>
               <View style={[styles.sheetActionIcon, { backgroundColor: '#FFF7ED' }]}>
                 <Ionicons name="arrow-undo-outline" size={20} color="#F59E0B" />
@@ -1576,6 +1579,12 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: 'bold',
     textTransform: 'uppercase'
+  },
+  tallyFailReason: {
+    fontSize: 10,
+    color: '#DC2626',
+    marginTop: 3,
+    fontStyle: 'italic',
   },
 
   orderDivider: {
