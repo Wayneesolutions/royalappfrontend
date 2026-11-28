@@ -464,9 +464,10 @@ const AdminOrderList = () => {
   // canDelete: only draft orders can be deleted
   const canDelete = (status: string) => status === 'draft';
 
-  // canUnapprove: only sent_to_tally orders can be returned to pending
+  // canUnapprove: only sent_to_tally, and never for groupuser/dealer roles
   const canUnapprove = (status: string) =>
-    status === 'sent_to_tally';
+    status === 'sent_to_tally' &&
+    !['groupuser', 'dealer', 'dealers'].includes(user?.role || '');
 
   const handleUnapprove = () => {
     if (!selectedOrder?._id) return;
