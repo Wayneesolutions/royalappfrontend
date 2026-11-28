@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity,
   Modal, ScrollView, TextInput, ActivityIndicator,
@@ -292,9 +292,9 @@ const LedgerReportScreen = () => {
 
   // ── List view ────────────────────────────────────────────────────────────
 
-  const filteredLedgers = ledgers.filter(l =>
-    (l.LedgerName || l.name || '').toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredLedgers = ledgers
+    .filter(l => (l.LedgerName || l.name || '').toLowerCase().includes(searchQuery.toLowerCase()))
+    .sort((a, b) => (a.LedgerName || a.name || '').localeCompare(b.LedgerName || b.name || ''));
 
   const renderLedgerItem = ({ item }: { item: any }) => (
     <TouchableOpacity
@@ -393,7 +393,6 @@ const LedgerReportScreen = () => {
     const typeMeta  = vchTypeColor(item.type);
     const bal       = item.runningBalance ?? 0;
     const balDr     = bal >= 0;
-    const particulars = item.partyName || item.description || selectedLedger?.LedgerName || '—';
     const amtVal    = hasDebit ? item.debit : (hasCredit ? item.credit : 0);
     const amtLabel  = hasDebit ? 'Dr' : (hasCredit ? 'Cr' : '');
     const amtColor  = hasDebit ? '#C53030' : '#276749';
@@ -784,7 +783,7 @@ const styles = StyleSheet.create({
   modalBox: {
     backgroundColor: '#fff',
     borderTopLeftRadius: 20, borderTopRightRadius: 20,
-    padding: 20, maxHeight: '70%',
+    padding: 20, maxHeight: '80%', paddingBottom: 32,
   },
   modalHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   modalTitle: { fontSize: 18, fontWeight: '700', color: '#1A202C' },
@@ -798,7 +797,7 @@ const styles = StyleSheet.create({
 
   // ── Calendar ──
   calOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
-  calContainer: { flex: 1, backgroundColor: '#1A365D', paddingTop: Platform.OS === 'ios' ? 44 : 0 },
+  calContainer: { flex: 1, backgroundColor: '#1A365D', paddingTop: Platform.OS === 'ios' ? 44 : (StatusBar.currentHeight || 0) },
   calHeader: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     padding: 16,
